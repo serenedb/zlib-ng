@@ -116,6 +116,7 @@ void Z_INTERNAL INFLATE_FAST(PREFIX3(stream) *strm, uint32_t start) {
     uint64_t hold;              /* local strm->hold */
     unsigned lmask;             /* mask for first level of length codes */
     unsigned dmask;             /* mask for first level of distance codes */
+    bits_t dist_need;           /* bits a match needs after its length code */
     code const *lcode;          /* local strm->lencode */
     code const *dcode;          /* local strm->distcode */
     code here;                  /* retrieved table entry */
@@ -148,6 +149,10 @@ void Z_INTERNAL INFLATE_FAST(PREFIX3(stream) *strm, uint32_t start) {
     dcode = state->distcode;
     lmask = (1U << state->lenbits) - 1;
     dmask = (1U << state->distbits) - 1;
+    /* The distance code, its extra bits and the next length table lookup, which
+       takes the block's own root bits: most blocks stay under MAX_LEN_ROOT_BITS,
+       and each bit less here skips the refill after a length code more often. */
+    dist_need = (bits_t)(MAX_BITS + MAX_DIST_EXTRA_BITS + state->lenbits);
 
     /* Ensure enough bits for the first length table lookup. Every refill after
        this one is issued behind a table lookup that only needs bits already in
@@ -158,12 +163,12 @@ void Z_INTERNAL INFLATE_FAST(PREFIX3(stream) *strm, uint32_t start) {
     /* decode literals and length/distances until end-of-block or not enough
        input data or output space */
     do {
-        /* This lookup needs bits >= MAX_LEN_ROOT_BITS, which every path here
+        /* This lookup needs bits >= state->lenbits, which every path here
            guarantees: each refill leaves bits >= 56, the literal-only paths
            loop after consuming at most 2*MAX_LEN_ROOT_BITS + MAX_BITS bits, and
-           the distance path refills to at least MAX_BITS + MAX_DIST_EXTRA_BITS
-           + MAX_LEN_ROOT_BITS before consuming at most MAX_BITS +
-           MAX_DIST_EXTRA_BITS. */
+           the distance path refills to at least dist_need = MAX_BITS +
+           MAX_DIST_EXTRA_BITS + state->lenbits before consuming at most
+           MAX_BITS + MAX_DIST_EXTRA_BITS. */
         here = lcode[hold & lmask];
         Z_TOUCH(here);
         /* No-op on the first iteration: the pre-loop refill already filled hold
@@ -203,7 +208,7 @@ void Z_INTERNAL INFLATE_FAST(PREFIX3(stream) *strm, uint32_t start) {
             /* Reserve bits for the distance code and its extra bits, plus the
                next iteration's length table lookup, which happens before the
                next refill. */
-            if (UNLIKELY(bits < MAX_BITS + MAX_DIST_EXTRA_BITS + MAX_LEN_ROOT_BITS)) {
+            if (UNLIKELY(bits < dist_need)) {
                 REFILL();
             }
           dodist:
