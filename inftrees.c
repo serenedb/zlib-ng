@@ -28,7 +28,7 @@ Z_INTERNAL const char PREFIX(inflate_copyright)[] = " inflate 1.3.2 Copyright 19
 
 /* Share of the 2^MAX_BITS code space that must sit above MAX_LEN_ROOT_BITS-1 bits before the
    larger literal/length root table is worth building. */
-#define ROOT_GROW_MIN_SPACE ((1U << MAX_BITS) / 256)
+#define ROOT_GROW_MIN_SPACE ((1U << MAX_BITS) / 128)
 
 /* Count number of codes for each code length. */
 static inline void count_lengths(uint16_t *lens, int codes, uint16_t *count) {
