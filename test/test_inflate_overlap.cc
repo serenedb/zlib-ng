@@ -91,18 +91,34 @@ TEST_P(inflate_overlap, roundtrip) {
 /* Cover every distance around the 16, 32, and 64 byte chunk sizes and their doubles */
 INSTANTIATE_TEST_SUITE_P(periods, inflate_overlap, ::testing::Range(1u, 131u));
 
-class inflate_overlap_narrow : public inflate_overlap_base {};
-
-/* Repeating 16-byte runs broken up by unique bytes keep every match under 35
-   bytes, so no block decodes through the wide-copy fast loop variant */
-TEST_F(inflate_overlap_narrow, roundtrip) {
-    for (unsigned i = 0; i < UNCOMPR_SIZE; i++) {
-        unsigned pos = i % 24;
-        if (pos < 16)
-            uncompr[i] = (uint8_t)(pos * 29 + 3);
-        else
-            uncompr[i] = (uint8_t)((i / 24) >> ((pos & 1) * 8));
+class inflate_overlap_narrow : public inflate_overlap_base {
+protected:
+    /* Repeating 16-byte runs broken up by unique bytes keep every match under 35 bytes */
+    void fill_short_matches() {
+        for (unsigned i = 0; i < UNCOMPR_SIZE; i++) {
+            unsigned pos = i % 24;
+            if (pos < 16)
+                uncompr[i] = (uint8_t)(pos * 29 + 3);
+            else
+                uncompr[i] = (uint8_t)((i / 24) >> ((pos & 1) * 8));
+        }
     }
+};
+
+/* No block decodes through the wide-copy fast loop variant */
+TEST_F(inflate_overlap_narrow, roundtrip) {
+    fill_short_matches();
+
+    roundtrip_verify();
+}
+
+/* A 200-byte match every 4 KiB gives the blocks long length codes, but too
+   rare to send them to the wide-copy variant, so the single-copy loop copies
+   the long matches as well */
+TEST_F(inflate_overlap_narrow, rare_long_matches) {
+    fill_short_matches();
+    for (unsigned i = 4096; i + 200 <= UNCOMPR_SIZE; i += 4096)
+        memcpy(uncompr + i, uncompr + i - 1000, 200);
 
     roundtrip_verify();
 }

@@ -202,6 +202,23 @@ typedef unsigned bits_t;
 #define INFLATE_FAST_MIN_LEFT 260  /* max output per token (258) + 2 */
 #define INFLATE_FAST_MIN_SAFE 3    /* max unchecked literal writes per iteration */
 
+/* Whether the fast loop copies the block's matches two chunks at a time, which
+   pays off when matches over 34 bytes (length symbols above 272) are common, not
+   merely possible. The share of the length code space their codes take
+   estimates how often they occur without decoding the block: at least
+   1/WIDE_LEN_MIN_SHARE of it. */
+#define WIDE_LEN_MIN_SHARE 32
+
+static inline int inflate_wide_len(const uint16_t *lens, unsigned nlen) {
+    unsigned all = 0, wide = 0;
+    for (unsigned sym = 257; sym < nlen; sym++) {
+        unsigned space = lens[sym] ? 1U << (MAX_BITS - lens[sym]) : 0;
+        all += space;
+        wide += sym > 272 ? space : 0;
+    }
+    return wide != 0 && wide * WIDE_LEN_MIN_SHARE >= all;
+}
+
 /* Load 64 bits from IN and place the bytes at offset BITS in the result. */
 static inline uint64_t load_64_bits(const unsigned char *in, unsigned bits) {
     uint64_t chunk = zng_memread_8(in);

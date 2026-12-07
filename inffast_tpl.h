@@ -55,7 +55,7 @@ static void INFLATE_FAST(PREFIX3(stream) *strm, uint32_t start) {
 void Z_INTERNAL INFLATE_FAST(PREFIX3(stream) *strm, uint32_t start) {
 #endif
 #ifdef DISPATCH_WIDE
-    /* Blocks whose length codes allow matches over 34 bytes run the wide-copy
+    /* Blocks where matches over 34 bytes are common run the wide-copy
        instantiation, chosen once per call so the hot loop stays branch-free. */
     if (((struct inflate_state *)strm->state)->wide_len) {
         DISPATCH_WIDE(strm, start);
